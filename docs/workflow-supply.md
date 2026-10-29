@@ -12,7 +12,7 @@ tags: [development, ci, verification]
 
 ## Prerequisites
 
-Use the Node runtimes and pinned Bun declared in `.github/workflow-adapter.json`, the committed lockfile and the project's existing secret-scanner setup. No private checkout or private package credentials are needed. The installed supply is a reviewed local bundle, including uncommitted upstream changes; it has not been published by this adoption.
+Use the Node runtimes and pinned Bun declared in `.github/workflow-adapter.json`, the committed lockfile and the project's existing secret-scanner setup. No private checkout or private package credentials are needed. The installed supply is a reviewed local bundle, from the recorded supplier commit; it has not been published by this adoption.
 
 ## Step-by-Step Implementation
 
@@ -27,7 +27,7 @@ Edit `.github/workflow-adapter.json` or `scripts/workflow-project/roles.json`, t
 | Source quality | Required: main push, PR and manual; `ci.yml` calls reusable quality. |
 | Shared package quality | Required: callable only, preserving the declared runtime matrix. |
 | Publish npm packages | Required: stable published Release stages verified archives; manual dispatch completes an original staging run. |
-| Complete approved npm release | Required for subsequent staged releases: observe approval using default-branch code and request completion. |
+| Approval completion | No auxiliary workflow: staging summary explains explicit completion using the original successful staging run after npm approval. |
 | Documentation freshness | Verification is owned by source quality; no second full source gate. |
 | UI browser tests | Existing relevant project checks remain owned by source quality; no duplicate standalone workflow. |
 | Auth integration tests | No independent auth workflow adopted; existing applicable integration checks remain in the project gate. |
@@ -51,7 +51,7 @@ Local fixture coverage and generated YAML do not prove execution on GitHub. Befo
 
 ## Troubleshooting / Common Pitfalls
 
-If no trusted baseline is available, full verification is expected. If Release source evidence is absent or incompatible, run the exact commit through main Source quality before staging; never substitute a PR run or local log. If generated output drifts, inspect canonical adapter/fragments and explicitly regenerate. If npm approval finishes after the observer deadline, complete with the original staging run; never rebuild or restage to finish approval.
+If no trusted baseline is available, full verification is expected. If Release source evidence is absent or incompatible, run the exact commit through main Source quality before staging; never substitute a PR run or local log. If generated output drifts, inspect canonical adapter/fragments and explicitly regenerate. No runner waits for human npm approval. After approving, explicitly complete with the original staging run ID; never rebuild or restage to finish approval.
 
 Release impact: no package version bump; this change owns maintainer workflow tooling and verification only.
 
@@ -77,13 +77,15 @@ The default `full` mode and normal PR/main gates retain existing checks. Diagnos
 
 ### Hosted image rollout and fixed-candidate recovery
 
-The release adapter declares `sourceEvidence.mode = fresh-two-root`. Shared
-conformance requires separate `control` and `source` checkouts, a fixed package
-root, fresh proof steps under every declared runtime, and immutable writer proof
-steps. The project helper authenticates image-only differences, runs the complete
-source suite freshly and binds its results to the transferred archive. These
-checks do not relax ordinary source-baseline identity or allow failed/missing
-formal evidence. See [RELEASING](./releasing.md#recover-a-release-stopped-before-archive-creation)
+The release adapter declares `sourceEvidence.mode = authenticated-two-root`.
+Shared conformance requires separate `control` and `source` checkouts, a fixed
+package root, authenticated proof steps under every declared runtime, and
+immutable writer proof steps. Matching exact-source execution identities reuse
+Source quality. Hosted image revision drift runs only its dependent runtime,
+browser and archive checks; other identity differences or missing/failed formal
+evidence block staging. The reviewed fixed-candidate recovery retains full forced
+fresh source execution. Both methods bind runtime proofs to the same transferred
+archive and preserve writer source/control/run/attempt and live registry guards. See [RELEASING](./releasing.md#recover-a-release-stopped-before-archive-creation)
 for the original Core candidate, single-use dispatch, manual exact-producer
 completion and the source/control provenance distinction. Local tests establish
 wiring and failure behavior; the maintained main CI and real staging run establish
@@ -175,3 +177,15 @@ and raw logs are not a public artifact allowlist.
 Local tooling fixtures verify reuse and rejection paths; they do not claim GitHub
 execution or a measured CI speedup. First rollout must bootstrap the new receipts
 and verify current remote workflows before relying on them for delivery.
+
+## Canonical supplier adoption (2026-10-29)
+
+The installed supply is generated directly from the canonical
+`github-docs/public/templates/private-actions` source, including its Public npm
+extension where applicable. The reviewed supplier commit is `398c070899cc1f75fb87134893c680b6eb293c1f`.
+This adoption is locally reviewed and committed; it does not establish upstream
+publication or a remote CI result. `.github/workflow-supply.json` owns the exact
+managed file inventory and bundle digest. Use that canonical source for explicit
+supply updates; do not restore project-specific vendor forks or hand-edit the
+installed bundle/generated workflows. Project-owned source/archive/selector
+adapters remain in this repository.

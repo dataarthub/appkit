@@ -50,7 +50,7 @@ workflow review. Leave the existing `0.1.0` archives and npm tags unchanged.
 
 Use [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) in GitHub Actions. Configure each package's npm settings with GitHub owner `dataarthub`, repository `appkit`, workflow filename `publish.yml` and, if specified, environment `npm-core` or `npm-react` respectively. Keep **Allow npm publish disabled** and **Allow npm dist-tag enabled**. Staging through OIDC remains enabled; approval requires the maintainer's npm session and 2FA. These permissions are independent. OIDC dist-tag operations require npm 11.21.0+, which the workflow pins. Require 2FA for maintainers and enable the package setting to [require 2FA and disallow tokens](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/); trusted publishers can still publish under that policy. These are account/package settings and are not enabled by a repository edit.
 
-The `publish.yml` workflow has two entry points: publishing a stable package-specific GitHub Release verifies and **stages** its archive; a `workflow_dispatch` on main completes an already approved staged release. The approval observer requests this dispatch automatically, and manual dispatch remains a recovery path. Its GitHub-hosted registry jobs use Node 24, pinned npm 11.21.0 and `id-token: write`, without an npm write token. The staging command explicitly requests [provenance](https://docs.npmjs.com/generating-provenance-statements/) and disables lifecycle scripts. Verification and resume resolution have no OIDC permission; registry jobs install no package development dependencies. The main-update quality workflow remains verification-only.
+The `publish.yml` workflow has two entry points: publishing a stable package-specific GitHub Release verifies and **stages** its archive; a `workflow_dispatch` on main completes an already approved staged release. After npm approval, the maintainer explicitly dispatches completion with the original successful staging run ID; no runner waits for human approval. Its GitHub-hosted registry jobs use Node 24, pinned npm 11.21.0 and `id-token: write`, without an npm write token. The staging command explicitly requests [provenance](https://docs.npmjs.com/generating-provenance-statements/) and disables lifecycle scripts. Verification and resume resolution have no OIDC permission; registry jobs install no package development dependencies. The main-update quality workflow remains verification-only.
 
 After this change is merged, check **both packages'** npm Trusted Publisher settings: repository `dataarthub/appkit`, workflow `publish.yml`, optional matching environment, direct publish disabled and dist-tag allowed. Previously enabling direct publish does not automatically revert when this workflow changes. Repository edits do not change npm settings. The environment names stay `npm-core` and `npm-react`; staging and completion use `deployment: false` so pending approval cannot appear as a successful public Deployment. Environments with custom deployment protection rules are incompatible with that GitHub setting and must be reviewed before adoption.
 
@@ -97,27 +97,30 @@ Dispatch is reserved for completing an original successful staging run; it does 
    A newer unsuccessful run cannot fall back to an older successful run for the
    same SHA. Finish/rerun main quality, then retry the release workflow; it does
    not wait indefinitely or start publication optimistically.
-   The workflow authenticates the latest exact-source immutable receipt. It tolerates
-   only hosted image revision differences; other runtime, toolchain, environment or
-   verification-bundle differences still block the gate. It then runs full Node 26
-   compatibility and full Node 24 source checks freshly, including browser checks,
-   on the verification runner. This conservative release path does not claim reuse
-   in a different image. It retains the Node 24 build, packs both candidates and
-   tests those exact archives in isolated consumers, then stages only the tagged
-   package's tested archive.
+   The workflow authenticates the latest exact-source immutable receipt, including
+   current attempt, all required jobs, source/workflow identity, execution identity
+   and artifact digest/expiry. Matching hosted images reuse that source result.
+   Only a hosted image revision difference permits an affected-environment plan:
+   the corresponding Node lane reruns package build/type/unit/compiler checks;
+   Node 24 also retains fresh safety/lint, agent, all browser stories, archive
+   structure and Core compatibility. Unchanged documentation and source-only
+   tooling regressions retain their authenticated source result. Other identity
+   differences or invalid/missing source evidence block staging. The verifier
+   materializes Node 24 builds, packs both candidates, tests those exact archives
+   in isolated consumers and stages only the tagged package's tested archive.
 5. React releases additionally require the two-Core compatibility matrix and the
    mandatory-fix dependency policy. Core releases do not wait for React to adopt
    an unpublished dependency: for coordinated updates, publish Core's Release,
    wait for its successful npm publication, then publish React's Release.
 
-Release verification repeats the full source suite deliberately so hosted image
-rollouts cannot turn evidence incompatibility into an omission. Source quality still
-uses its normal affected-input selection. The archive manifest records the package
-source, maintained control commit, producer run/attempt and both fresh runtime
-results. Only verification runs tests; OIDC staging and completion jobs authenticate
-original evidence and immutable archive identity without rebuilding or requiring
-their own hosted image to equal the verification image. GitHub Release publication
-starts this process; the Release page alone does not mean npm publication succeeded.
+Source quality uses affected-input selection. Ordinary release verification
+records whether each runtime reused authenticated source evidence or executed the
+image-dependent checks. Immutable source/control/run/attempt bindings remain in
+both runtime proofs. Reviewed incident recovery retains its explicit full fresh
+Node 24/26 checks. Only verification runs tests; OIDC staging and completion
+revalidate the original evidence, immutable archive, live source/tag and current
+registry state without rebuilding. GitHub Release publication begins staging;
+the Release page alone does not establish npm publication success.
 
 The verified archive is handed to staging through an immutable artifact ID, its SHA-512 digest and a sanitized source/package identity manifest. Only the archive and sanitized manifest are uploaded; raw receipts and logs remain excluded. Staging rechecks the source, contents and digest before submitting that archive. **A successful initial workflow means staged, not publicly published.**
 
@@ -125,12 +128,20 @@ The verified archive is handed to staging through an immutable artifact ID, its 
 
 1. Open the package's **Staged Packages** on npm. Check its name, version, source/provenance, initial inspection-only tag (`staged`) and the archive against the workflow summary's SHA-512 digest. An authenticated maintainer may use `npm stage list <package>`, `npm stage view <stage-id>` and `npm stage download <stage-id>` to inspect it; those operations cannot use the Actions OIDC session. Do not approve an unexpected stage solely because its version looks right.
 2. Approve the stage in npm with 2FA, or use `npm stage approve <stage-id>` in the maintainer's interactive session. Actions never approves stages. Rejection also requires the maintainer's 2FA. See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
-3. After a successful staging run, **Complete approved npm release** starts automatically and observes the public npm version for up to **30 minutes**, every 30 seconds. It validates the original run/attempt and immutable archive, verifies package/version/integrity after approval becomes visible, and requests `publish.yml` completion on main with that original `staged_run` ID. The observer has no npm token or OIDC permission, never approves a stage and does not hold the npm publication lock while waiting. It executes trusted main code and treats the original artifact as data. Its `actions: write` permission is only for dispatching completion; npm still needs staging and dist-tag permissions, with direct publish disabled.
-
-   If the window ends, its summary reports **approval-pending**, not release success. After approving later, select **Publish npm packages → Run workflow → main** and set `staged_run` to the numeric run ID of the original **successful staging run** (not the observer, stage UUID or completion run ID). API errors, changed run attempts or expired/deleted artifacts block automatic dispatch; inspect the failure and use the same validated recovery path. A dispatch response lost in transit must be checked in Actions before retrying. The resolver requires a successful release-event run of `publish.yml`, its successful staging job, and the exact current-attempt immutable archive. Old direct-publish runs, forks, failed runs and expired archives cannot be used.
+3. After approval, select **Publish npm packages → Run workflow → main** and
+   set `staged_run` to the numeric ID of the original **successful staging run**
+   (not a stage UUID or completion run ID). Staging records this procedure in its
+   summary. There is no auxiliary approval workflow or waiting runner. The resolver
+   still requires the successful original
+   producer/current attempt, staging job and exact unexpired immutable archive.
+   Forks, failed producers and expired archives cannot authorize completion.
 4. Completion checks the original Release/tag, main ancestry and exact-SHA Source quality again, downloads that original archive, and verifies the public npm version's integrity against it. It repairs missing required tags without republishing. After confirming those tags, it re-reads `staged` and removes it only if it still points to this release version; an absent tag or one pointing to any other version is preserved. Cleanup errors or unconfirmed removal block completion and can be retried with the same staging run ID. It then records `npm-core` or `npm-react` Deployment success against the **original source SHA**, with the npm page URL. It does not rebuild or rerun tests. A green completion workflow, confirmed registry bytes/tags and the successful Deployment mean the release is complete.
 
-After approval, registry visibility and dist-tags can take time to propagate. The observer's 30-minute budget includes its registry reads; the containing job has a 35-minute ceiling for checkout/download and final dispatch. Waiting consumes Actions runner time. An observer success means completion was requested, not that registry tags or Deployment already succeeded: check the separate completion run. Completion waits up to five minutes per visibility/tag confirmation phase; missing approval, a network error or an unconfirmed tag is an incomplete release. Retry completion using the **same original staging run ID**. A different archive integrity or a newer required tag fails closed; do not overwrite or roll back either.
+After approval, registry visibility and dist-tags can take time to propagate.
+Completion retains its bounded five-minute visibility/tag confirmation phases;
+missing approval, API failure or unconfirmed tags leave the release incomplete.
+Retry completion with the **same original staging run ID**. Conflicting integrity
+or a newer required tag fails closed; do not overwrite or roll back either.
 
 If staging returns an error or times out after submitting bytes, inspect npm Staged Packages before retrying: the version may already be reserved. Do not blindly rerun all jobs to upload it again. OIDC cannot list, inspect, approve or reject stages. If the original staging run failed, an authorized maintainer must resolve/reject any pending stage with 2FA before retrying staging. Rejection is not automatic permission to republish different bytes. The workflow never treats an ambiguous upload as successful.
 
@@ -148,8 +159,8 @@ For example, to move both packages from `0.1.0` to `0.1.1`:
    `reactVersion: "0.1.1"` as shown below. The gate reports that adoption as pending
    and still requires both compatibility lanes to pass. Merge the verified PR.
 2. On that reviewed main commit, create `appkit-core-v0.1.1` and publish its GitHub
-   Release. Approve the npm stage with 2FA and let the observer request completion
-   (or use the original staging run ID for manual recovery after its window). Wait
+   Release. Approve the npm stage with 2FA and explicitly dispatch completion
+   with the original successful staging run ID. Wait
    for completion, including npm integrity, required dist-tags
    and the `npm-core` deployment. A published GitHub
    Release alone does not mean npm publication succeeded.
@@ -464,8 +475,7 @@ the same Trusted Publisher and human npm approval contract as ordinary releases.
 Provenance identifies the maintained workflow/control commit; the sanitized archive
 manifest also identifies the distinct original package source.
 
-The existing automatic observer accepts ordinary successful `release` producers.
-For a recovered dispatch producer, inspect/approve the staged package with npm 2FA,
+For both ordinary release and recovered dispatch producers, inspect/approve the staged package with npm 2FA,
 then use **Publish npm packages** on main with `staged_run` set to the successful
 recovery producer's run ID and `recover_release` empty. The resolver maps this
 producer back to the fixed original package source, and completion downloads its

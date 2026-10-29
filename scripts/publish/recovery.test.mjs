@@ -62,3 +62,10 @@ test('producer guard retires only reviewed IDs and still refuses reruns or unkno
  assert.throws(()=>validateRecoveryProducer(c,r,[{...r,id:28},{...r,id:29},r]));
  assert.throws(()=>validateRecoveryProducer(c,{...r,run_attempt:2},[{...r,id:29},r]));
 });
+
+test('versioned source proofs reject missing authority, unknown reuse methods and wrong runtime lanes',()=>{
+ const ctx={source:candidate.sha,control:'d'.repeat(40),run:20,attempt:1};
+ const fresh={contractVersion:2,...ctx,status:'passed',nodes:[24,26].map(major=>({major,status:'passed',verification:'reused-source',formal:{run:1,attempt:2},identity:{node:`v${major}.0.0`,image:'ubuntu24:1'}}))};
+ validateFresh(fresh,ctx);
+ for(const patch of [{formal:undefined},{verification:'unchecked'},{identity:{node:'v22.0.0',image:'ubuntu24:1'}}])assert.throws(()=>validateFresh({...fresh,nodes:[fresh.nodes[0],{...fresh.nodes[1],...patch}]},ctx));
+});

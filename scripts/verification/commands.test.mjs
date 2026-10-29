@@ -28,3 +28,12 @@ test('package verification checks compiler-backed contracts on both Node lanes',
   assert.ok(commands.some(command=>command.join(' ')==='bun run test:typescript-tooling'));
  }
 });
+
+test('image drift retains product, browser, compiler, agent and compatibility gates without repeating source-only tooling or docs',async()=>{
+ const {environmentPlan}=await import('./commands.mjs');
+ const selected=environmentPlan({sha:'a'.repeat(40),stories:['one.stories.tsx']});
+ const primary=commandsForPlan(selected,'/plan.json').map(argv=>argv.join(' '));
+ for(const command of ['bun run secrets:check','bun run lint','bun run turbo run build typecheck test','bun run test:typescript-tooling','bun run check:release','bun run test:agent-tooling','bun run check:react-core','bun run check:storybook','node scripts/verification/browser.mjs --plan /plan.json'])assert(primary.includes(command),command);
+ assert(!primary.some(command=>/check:docs|test:publish-tooling|test:verification-tooling/.test(command)));
+ assert.deepEqual(commandsForPlan(selected,'/plan.json',true),[['bun','run','turbo','run','build','typecheck','test'],['bun','run','test:typescript-tooling']]);
+});

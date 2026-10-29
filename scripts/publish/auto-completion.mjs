@@ -1,5 +1,4 @@
-import {setTimeout} from 'node:timers/promises';
-import {publicationDecision, releaseTarget} from './contract.mjs';
+import {releaseTarget} from './contract.mjs';
 
 export function automaticRunId(event) {
   const run=event?.workflow_run;
@@ -12,22 +11,4 @@ export function automaticRunId(event) {
   }
   releaseTarget(run.head_branch);
   return String(run.id);
-}
-
-export async function waitForApproval({target, readRegistry, dispatch, now=()=>performance.now(), wait=setTimeout,
-  timeoutMs=30*60*1000, intervalMs=30000}) {
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30*60*1000 ||
-      !Number.isFinite(intervalMs) || intervalMs <= 0) throw Error('Invalid approval waiting budget');
-  const deadline=now()+timeoutMs;
-  while (now() < deadline) {
-    const existing=await readRegistry(target.name,target.version,Math.min(10000,deadline-now()));
-    if (now() >= deadline) break;
-    if (existing !== null) {
-      publicationDecision({target,existing,latest:null});
-      await dispatch();
-      return {status:'completion-dispatched'};
-    }
-    await wait(Math.min(intervalMs,Math.max(0,deadline-now())));
-  }
-  return {status:'approval-pending'};
 }

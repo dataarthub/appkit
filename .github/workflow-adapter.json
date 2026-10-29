@@ -12,6 +12,7 @@
   },
   "retiredWorkflows": [
     ".github/workflows/quality.yml",
-    ".github/workflows/complete-approved-release.yml"
+    ".github/workflows/complete-approved-release.yml",
+    ".github/workflows/complete-approved.yml"
   ]
 }

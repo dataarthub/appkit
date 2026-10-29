@@ -1,5 +1,5 @@
-# Generated: github-docs/public/templates/private-actions/public; reviewed base 612b785efe4a5e571d59ae0a138a1cbe0060d0d0 (local-reviewed).
-# Bundle SHA-256: 17b91fb4c515b39249db50a65fb034f1e6bf78f256305cc4b603b511cf33af1f
+# Generated: github-docs/public/templates/private-actions/public; reviewed base 398c070899cc1f75fb87134893c680b6eb293c1f (local-reviewed).
+# Bundle SHA-256: 2beb37c80a8a001a5a0a146cb14a4a2aaf50cd057529f5c36bffb9e8c4d44deb
 # Project adapter: .github/workflow-adapter.json; source: scripts/workflow-project/roles.json
 # Run workflow:generate explicitly; workflow:check never repairs output.
 name: "Record npm deployments"

@@ -34,7 +34,7 @@ test('real preparation selects only the consumer-tested tagged archive and rejec
       packages: {'@alneas/appkit-react': {version: '0.2.0', file, integrity: archiveIntegrity(file)}}};
     json('.verification/publish/consumer.json', record);
     json('.verification/event.json', {action: 'published', repository: {full_name: 'dataarthub/appkit'}, release: {tag_name: 'appkit-react-v0.2.0', draft: false, prerelease: false}});
-    for(const major of [24,26])json(`.verification/publish/fresh-node${major}.json`,{major,status:'passed',identity:{node:`v${major}.0.0`,image:'fixture'},source:sha,control:sha,run:12,attempt:1});
+    for(const major of [24,26])json(`.verification/publish/fresh-node${major}.json`,{major,status:'passed',verification:'reused-source',formal:{run:1,attempt:2},identity:{node:`v${major}.0.0`,image:'fixture'},source:sha,control:sha,run:12,attempt:1});
     const run = () => spawnSync(process.execPath, ['scripts/publish/prepare.mjs'], {cwd: root, encoding: 'utf8', env: {...env,
       GITHUB_RUN_ID:'12',GITHUB_RUN_ATTEMPT:'1',GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'release', GITHUB_REPOSITORY: 'dataarthub/appkit', GITHUB_SHA: sha,
       GITHUB_EVENT_PATH: path.join(root, '.verification/event.json'), GITHUB_OUTPUT: path.join(root, '.verification/output')}});
@@ -42,6 +42,7 @@ test('real preparation selects only the consumer-tested tagged archive and rejec
     assert.equal(success.status, 0, success.stderr);
     assert.deepEqual(readFileSync(path.join(root, '.verification/publish/package.tgz')), readFileSync(file));
     assert.equal(JSON.parse(readFileSync(path.join(root, '.verification/publish/release.json'))).name, '@alneas/appkit-react');
+    const manifest=JSON.parse(readFileSync(path.join(root,'.verification/publish/release.json')));assert.equal(manifest.freshVerification.contractVersion,2);assert(manifest.freshVerification.nodes.every(node=>node.verification==='reused-source'));
     for (const change of [{verified: false}, {baseCommit: 'b'.repeat(40)}]) {
       json('.verification/publish/consumer.json', {...record, ...change});
       const failed = run();

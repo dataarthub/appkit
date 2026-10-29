@@ -15,11 +15,13 @@ export function yaml(value,depth=0){
 }
 const expr=s=>'${{ '+s+' }}';
 const main="success() && github.event_name == 'push' && github.ref == 'refs/heads/main'";
+const sourceArtifactName='source-evidence-node${{ matrix.node }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}';
+const recordable=main+" || success() && github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository";
 function guardJobs(jobs,{source=false}={}){
  for(const [id,job] of Object.entries(jobs)){
   const saves=[];
   assert(job&&Array.isArray(job.steps)&&job.steps.length,'Each project job needs concrete steps');
-  if(source){assert(!Object.values(job.permissions??{}).includes('write'),'Source jobs cannot write');assert(!job.if,'Required source runtime jobs cannot be skipped');}
+  if(source){assert(!job.steps.some(s=>s.uses?.startsWith('actions/upload-artifact@')&&s.with?.name===sourceArtifactName),'Project upload collides with managed source evidence');assert(!Object.values(job.permissions??{}).includes('write'),'Source jobs cannot write');assert(!job.if,'Required source runtime jobs cannot be skipped');}
   if(source){assert(job['continue-on-error']===undefined||job['continue-on-error']===false,'Required source runtime failure cannot be ignored');const matrix=job.strategy?.matrix;assert(!matrix?.exclude?.length&&!matrix?.include?.length,'Required source runtime matrix cannot alter declared coverage with include/exclude');for(const step of job.steps)assert(step['continue-on-error']===undefined||step['continue-on-error']===false,'Required source step failure cannot be ignored');}
   for(const s of job.steps){
    if(s.uses?.startsWith('actions/checkout@')){s.uses='actions/checkout@v6';s.with={...s.with,'persist-credentials':false,...(source?{'fetch-depth':0}:{})};}
@@ -36,7 +38,7 @@ function guardJobs(jobs,{source=false}={}){
   job.steps.push(...saves);
   if(source){
    job.name='Verify packages (Node ${{ matrix.node }})';
-   job.steps.push({name:'Shared: Record authoritative source evidence',if:expr(main),env:{PUBLIC_SOURCE_NODE:'${{ matrix.node }}'},run:'node scripts/workflow-supply/public/quality.mjs record'}, {name:'Shared: Preserve source evidence',if:expr(main),uses:'actions/upload-artifact@v7',with:{name:'source-evidence-node${{ matrix.node }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}',path:'.cache/public-quality/source.json','include-hidden-files':true,'if-no-files-found':'error','retention-days':14}});
+   job.steps.push({name:'Shared: Record authoritative source evidence',if:expr(recordable),env:{PUBLIC_SOURCE_NODE:'${{ matrix.node }}'},run:'node scripts/workflow-supply/public/quality.mjs record'}, {name:'Shared: Preserve source evidence',if:expr(recordable),uses:'actions/upload-artifact@v7',with:{name:sourceArtifactName,path:'.cache/public-quality/source.json','include-hidden-files':true,'if-no-files-found':'error','retention-days':14}});
    const first=job.steps.findIndex(s=>s.uses?.startsWith('actions/checkout@'));
    assert(first>=0,'Source quality must check out source');
    // The project controls toolchain setup; verify the bundle before its first command.

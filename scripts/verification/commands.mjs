@@ -1,5 +1,12 @@
 import {spawnSync} from 'node:child_process';
 
+// A hosted image revision changes native build/test/browser and consumer inputs.
+// Immutable source-only docs and policy-tool regression results retain their proof.
+// Unknown execution identity differences are rejected before this plan is used.
+export function environmentPlan({sha,stories}) {
+ return {version:1,sha,base:null,changedFiles:[],full:false,environmentOnly:true,packages:true,release:true,docs:false,agent:true,compatibility:true,tooling:['storybook'],stories};
+}
+
 export function commandsForPlan(plan, planFile, nodeCompatibility = false) {
 const commands = [];
 const add = (...command) => commands.push(command);
