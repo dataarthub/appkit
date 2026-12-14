@@ -265,6 +265,27 @@ installing; source versions and a merged PR do not prove delivery. The default
 portal must retain the last delivered revision until publication is confirmed;
 then ingest the reviewed 0.3.0 source and API catalog together.
 
+## React 0.3.2 session privacy (release candidate)
+
+Check npm availability before installing `@alneas/appkit-react@0.3.2`.
+The Core range stays at `^0.2.2`. Import `AuthProvider`, `useAuth` and
+`createSessionCache` from `@alneas/appkit-react/tools/auth`. Wrap the provider
+in TanStack Query v5's `QueryClientProvider` and supply a stable host adapter.
+These helpers require React 19 and no component stylesheet.
+
+1. With `optimisticSession`, reuse the same cache instance for display reads.
+   Only the ID and email remain in memory. Load profile metadata through your
+   adapter. New instances and reloads cannot recover the previous identity.
+2. Check the browser's local storage after sign-in. The default
+   `dataarthub.auth.last-session` key contains a change marker. The cache
+   retires old default and provider-scoped snapshots. Remove retired custom
+   keys in the host as well, especially on shared devices.
+3. Change accounts in a second tab. The first tab clears the old identity
+   while the adapter verifies the session. Wait for `isSessionVerified` and
+   handle `error` separately from `isLoggedOutKnown`. Always enforce access
+   on the server. If storage is blocked, verify on the host without relying
+   on tab notifications.
+
 ## React 0.3.1 dependency alignment (release preparation)
 
 React 0.3.1 requires Core `^0.2.2`, starting at the confirmed published

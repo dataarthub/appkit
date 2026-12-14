@@ -5,6 +5,19 @@ may be prepared before publication; confirm availability on the
 [npm package page](https://www.npmjs.com/package/@alneas/appkit-react). Publication
 dates are recorded only when confirmed.
 
+## [0.3.2]
+
+### Fixed
+
+- Keep optimistic session IDs and email addresses in memory. Browser storage
+  holds a sign-in change marker. A reload requires a fresh adapter check.
+  Another tab's change clears the old identity before verification. A failed
+  check no longer confirms logout. The mock adapter omits reset addresses from logs.
+- If you use `createSessionCache`, keep the same instance for display reads.
+  Reload profile metadata from your adapter. Remove legacy custom keys that
+  your app no longer opens. See the [migration guide](docs/migration.md).
+  Core stays at the compatible minimum `^0.2.2`.
+
 ## [0.3.1]
 
 ### Fixed
@@ -133,6 +146,7 @@ dates are recorded only when confirmed.
 - Initial public release of React UI, forms, tables, providers and AI bindings,
   with ESM, CommonJS, TypeScript declarations and explicit styles.
 
+[0.3.2]: https://github.com/dataarthub/appkit/compare/appkit-react-v0.3.1...appkit-react-v0.3.2
 [0.3.1]: https://github.com/dataarthub/appkit/compare/appkit-react-v0.3.0...appkit-react-v0.3.1
 [0.3.0]: https://github.com/dataarthub/appkit/compare/appkit-react-v0.2.0...appkit-react-v0.3.0
 [0.2.0]: https://github.com/dataarthub/appkit/compare/v0.1.0...appkit-react-v0.2.0

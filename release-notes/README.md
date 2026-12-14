@@ -5,7 +5,15 @@ Changesets automation is installed by this directory; reviewed drafts are consum
 manually into the owning package's cumulative `CHANGELOG.md` during preparation.
 A prepared version entry is not publication evidence or permission to publish.
 
-## Current Core 0.2.2 and React 0.3.1 preparation
+## React 0.3.2 preparation
+
+The React patch covers browser session privacy, cross-tab verification and mock
+adapter logging. See the [React changelog](../packages/appkit-react/CHANGELOG.md).
+Core has no runtime or dependency change. Keep the published Core floor at
+`^0.2.2`. The workflow maintenance in this branch requires no package release.
+Keep the portal candidate off the default site until npm delivery is verified.
+
+## Previous Core 0.2.2 and React 0.3.1 preparation
 
 Core 0.2.2 corrects duplicate createAjvValidator declaration remarks. React 0.3.1
 corrects GenerativeUIRenderer and KanbanColumnFrame remarks. All explanatory text
