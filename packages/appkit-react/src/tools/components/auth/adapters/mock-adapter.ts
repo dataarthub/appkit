@@ -110,9 +110,9 @@ export class MockAuthAdapter implements AuthAdapter {
   }
 
   /**
-   * Logs a reset request without sending email.
+   * Simulates a reset request without sending email or recording the address.
    *
-   * @param email - Email included in console output.
+   * @param _email - Ignored reset address.
    *
    * @returns No value; no reset token or email is created.
    *
@@ -123,8 +123,8 @@ export class MockAuthAdapter implements AuthAdapter {
    * await adapter.resetPassword('preview@example.com');
    * ```
    */
-  async resetPassword(email: string): Promise<void> {
-    console.log(`Reset password for ${email}`);
+  async resetPassword(_email: string): Promise<void> {
+    return;
   }
 
   /**
@@ -151,11 +151,11 @@ export class MockAuthAdapter implements AuthAdapter {
   }
 
   /**
-   * Logs a password update without checking or storing credentials.
+   * Simulates a password update without checking or storing credentials.
    *
    * @param _password - Ignored new password.
    *
-   * @returns No value after console output.
+   * @returns No value.
    *
    * @example
    * ```ts
@@ -165,7 +165,7 @@ export class MockAuthAdapter implements AuthAdapter {
    * ```
    */
   async updatePassword(_password: string): Promise<void> {
-    console.log('Password updated');
+    return;
   }
 
   /**
@@ -224,7 +224,7 @@ export class MockAuthAdapter implements AuthAdapter {
    * ```ts
    * import { MockAuthAdapter } from '@alneas/appkit-react/tools/auth';
    * const adapter = new MockAuthAdapter();
-   * const stop = adapter.onAuthStateChanged(user => { console.log(user?.id); });
+   * const stop = adapter.onAuthStateChanged(user => { void user; });
    * stop();
    * ```
    */

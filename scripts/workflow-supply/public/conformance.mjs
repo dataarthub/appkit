@@ -57,7 +57,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
 
 export function checkReleaseEvidence(project,adapter){
  const errors=[],check=(ok,message)=>{if(!ok)errors.push(message);},proof=project.publish.sourceEvidence;
- const separate=proof?.mode==='fresh-two-root';
+ const separate=['fresh-two-root','authenticated-two-root'].includes(proof?.mode);
  if(proof)check(separate&&/^scripts\/[a-zA-Z0-9/_-]+\.mjs$/.test(proof.script),'Unknown source evidence adapter');
  for(const phase of ['verify','stage','complete']){
   const job=project.publish.jobs[phase];check(!job['continue-on-error'],'Release evidence failure cannot be ignored in '+phase);const command=separate?`node ../control/${proof.script} ${phase==='verify'?'fresh':'writer'}`:'node scripts/workflow-supply/public/quality.mjs require-source';
@@ -69,7 +69,7 @@ export function checkReleaseEvidence(project,adapter){
    check(job.env?.PUBLISH_PACKAGE_ROOT==='${{ github.workspace }}/source','Fixed package checkout missing from '+phase);
    if(phase==='verify'){
     let node;const checked=[];for(const step of job.steps){if(step.uses?.startsWith('actions/setup-node@'))node=step.with?.['node-version'];if(step.run===command&&!step.if&&!step['continue-on-error'])checked.push(node);}
-    check(JSON.stringify(checked.toSorted())===JSON.stringify(adapter.runtime.nodeVersions.toSorted()),'Fresh verification must cover every declared runtime exactly once');
+    check(JSON.stringify(checked.toSorted())===JSON.stringify(adapter.runtime.nodeVersions.toSorted()),'Source evidence verification must cover every declared runtime exactly once');
    }
   }
  }

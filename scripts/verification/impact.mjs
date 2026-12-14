@@ -114,6 +114,15 @@ function affectedStories(root, stories, changed) {
   const selected = stories.filter(file => visit(file));
   return uncertain ? stories : selected;
 }
+function rootDocumentationScripts(change) {
+  if (change.file !== 'package.json' || !change.before || !change.after) return false;
+  try {
+    const before=JSON.parse(change.before),after=JSON.parse(change.after);
+    const names=[...new Set([...Object.keys(before.scripts??{}),...Object.keys(after.scripts??{})])].filter(key=>before.scripts?.[key]!==after.scripts?.[key]);
+    delete before.scripts;delete after.scripts;
+    return names.length>0&&isDeepStrictEqual(before,after)&&names.every(key=>['docs:generate','check:docs','docs:generated','docs:readmes'].includes(key));
+  }catch{return false;}
+}
 export function selectChecks({root, changes, full = false}) {
   const stories = files(root, 'packages/appkit-react/stories').filter(file => file.endsWith('.stories.tsx')).sort();
   const plan = {version: 1, full, packages: full, release: full, docs: full, agent: full, compatibility: full, tooling: [], stories: []};
@@ -122,6 +131,8 @@ export function selectChecks({root, changes, full = false}) {
   let allStories = full;
   for (const change of changes) {
     const file = change.file;
+    if (rootDocumentationScripts(change) || ['docs.manifest.json','readme-policy.json','generated-policy.json'].includes(file) || /^scripts\/(?:consumer-docs(?:-worker)?|check-docs|check-jsdoc|check-readmes|check-generated|generate-docs(?:-output)?|generated-integration)(?:\.test)?\.mjs$/.test(file)) {plan.docs = true; tooling.add('verification'); continue;}
+    if (/^scripts\/(?:consumer-dependency|check-paired|paired-public)(?:\.test)?\.mjs$/.test(file)) {plan.release = plan.packages = true; tooling.add('verification'); continue;}
     if (file.startsWith('packages/appkit-react/src/tools/paraglide/')) {allStories = true; plan.packages = plan.docs = plan.release = plan.compatibility = true; continue;}
     if ((/\.(?:md|txt)$/.test(file) && !file.startsWith('packages/appkit-react/public/') && !file.startsWith('packages/appkit-react/.storybook/')) || proseOnly(change)) {plan.docs = true; continue;}
     if (/^packages\/appkit-(core|react)\/src\/.+\.(?:test|spec)\.[jt]sx?$/.test(file)) {plan.packages = true; continue;}

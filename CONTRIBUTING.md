@@ -76,6 +76,8 @@ also runs the full gate; it cannot substitute for main-push release evidence.
 | Package unit tests only | Package builds/types/unit tests |
 | Publish/Deployment helpers or their workflows | Their tooling tests; no browser suite |
 | Known verification orchestration | Verification tooling tests; no browser suite |
+| Known docs/generator/readme helpers and root docs-only script edits | Documentation plus owning tooling checks; no unrelated browsers |
+| Known packed-consumer/dependency/pair helpers | Package/release and owning tooling checks; no unrelated browsers |
 | Quality workflow/runtime configuration | Full gate, because Node/Bun/runner/install changes can affect execution |
 | Package version-only change, or lockfile workspace versions with identical resolved dependencies | Release/docs checks and build prerequisites; no browser or unit suite |
 | Actual dependency/lock resolution changes | Full gate; not treated as release metadata |

@@ -20,7 +20,7 @@ if (info.integrity !== archiveIntegrity(file)) throw Error('Packed package did n
 const ctx={source:target.sha,control:execFileSync('git',['rev-parse','HEAD'],{cwd:controlRoot,encoding:'utf8'}).trim(),run:Number(process.env.GITHUB_RUN_ID),attempt:Number(process.env.GITHUB_RUN_ATTEMPT)};
 const nodes=[24,26].map(major=>JSON.parse(readFileSync(path.join(destination,`fresh-node${major}.json`))));
 for(const node of nodes)for(const key of Object.keys(ctx))if(node[key]!==ctx[key])throw Error('Fresh source checks changed producer context');
-const freshVerification={...ctx,status:'passed',nodes};validateFresh(freshVerification,ctx);
+const freshVerification={contractVersion:2,...ctx,status:'passed',nodes};validateFresh(freshVerification,ctx);
 const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH));
 const recovery=event.inputs?.recover_release?candidates[event.inputs.recover_release]:null;
 const manifest = {schemaVersion: 1, ...target, integrity: info.integrity,freshVerification,...(recovery?{recovery}: {})};

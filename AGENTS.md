@@ -102,3 +102,14 @@ Follow CONTRIBUTING.md for published minima, compatible ranges, isolated consume
 lanes and temporary coordinated-version exceptions. Follow its AI-assisted review
 section for independent context, evidenced findings, disposition and bounded
 re-review. Author self-review is not independent review or human approval.
+
+### Verification outcome reuse
+
+Preserving stronger gates means preserving required outcomes and provenance, not
+unconditionally repeating suites. Reuse requires authenticated current-attempt
+success, matching source/workflow/tree/runtime and immutable unexpired artifact
+bytes. PR/main inheritance keeps current base/head/tree and fresh safety guards.
+Release source reuse permits only an explicit image-dependent fallback; missing
+or incompatible authority blocks staging. Reviewed incident recovery remains full
+fresh. npm approval waiting ends at staging; dispatch completion explicitly with
+the original producer ID after approval.

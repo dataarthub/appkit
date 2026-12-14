@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "packageName": "@alneas/appkit-react",
-  "packageVersion": "0.3.1",
-  "inputDigest": "9dbd7be71694e1b1dbfc1cc74cc55088a99220401b0cff370b7443119f81b508",
+  "packageVersion": "0.3.2",
+  "inputDigest": "8596d26dcd09cdf86e2cf89728474b88de4a7e153cf52f75daa84d1447839b76",
   "entries": [
     {
       "importPath": "@alneas/appkit-react",
@@ -54380,7 +54380,7 @@
         },
         {
           "name": "tanstack",
-          "text": "/react-query; no CSS is required. Each mounted\nprovider scopes its session query. Initial verification and principal changes cancel\nand remove application queries in the shared QueryClient and remount children;\nsame-user refreshes preserve them. Use separate QueryClients for independent auth domains.\nSSR and hydration begin with user null and isLoading true. Subscriptions start after\nmount and are disposed on cleanup. With optimisticSession, an unexpired localStorage\nsnapshot can appear while isSessionVerified remains false; gate sensitive UI on backend\nverification. Storage contains the adapter's User display fields, so exclude secrets.\nCross-reload reuse requires an explicit non-secret adapter.cacheScope. Cache separation\nis not authorization; the backend must enforce access. Login/register/logout/OAuth\nfailures reject and are exposed as context errors. Other adapter actions forward\ntheir failures to the caller; session reads use TanStack Query error handling."
+          "text": "/react-query; no CSS is required. Each mounted\nprovider scopes its session query. Initial verification and principal changes cancel\nand remove application queries in the shared QueryClient and remount children;\nsame-user refreshes preserve them. Use separate QueryClients for independent auth domains.\nSSR and hydration begin with user null and isLoading true. Subscriptions start after\nmount and are disposed on cleanup. With optimisticSession, an unexpired in-memory\nsnapshot can appear while isSessionVerified remains false; gate sensitive UI on backend\nverification. Only a signed-in or signed-out marker is shared via localStorage.\nReloads require fresh session verification. Cache separation\nis not authorization; the backend must enforce access. Login/register/logout/OAuth\nfailures reject and are exposed as context errors. Other adapter actions forward\ntheir failures to the caller; session reads use TanStack Query error handling."
         },
         {
           "name": "example",
@@ -54594,7 +54594,7 @@
       "name": "MockAuthAdapter",
       "kind": "both",
       "signatures": [
-        "export declare class MockAuthAdapter implements AuthAdapter {\n    private currentUser;\n    private listeners;\n    constructor(initialUser?: User | null);\n    login(email: string, password: string): Promise<User>;\n    register(email: string, _password: string, data?: {\n        name?: string;\n    }): Promise<User>;\n    logout(): Promise<void>;\n    resetPassword(email: string): Promise<void>;\n    updateEmail(email: string): Promise<void>;\n    updatePassword(_password: string): Promise<void>;\n    getCurrentUser(): Promise<User | null>;\n    loginWithProvider(provider: OAuthProvider): Promise<User>;\n    onAuthStateChanged(callback: (user: User | null) => void): () => void;\n    private notifyListeners;\n}"
+        "export declare class MockAuthAdapter implements AuthAdapter {\n    private currentUser;\n    private listeners;\n    constructor(initialUser?: User | null);\n    login(email: string, password: string): Promise<User>;\n    register(email: string, _password: string, data?: {\n        name?: string;\n    }): Promise<User>;\n    logout(): Promise<void>;\n    resetPassword(_email: string): Promise<void>;\n    updateEmail(email: string): Promise<void>;\n    updatePassword(_password: string): Promise<void>;\n    getCurrentUser(): Promise<User | null>;\n    loginWithProvider(provider: OAuthProvider): Promise<User>;\n    onAuthStateChanged(callback: (user: User | null) => void): () => void;\n    private notifyListeners;\n}"
       ],
       "summary": "Simulates authentication in memory for tests and isolated development previews.",
       "tags": [
@@ -55180,7 +55180,7 @@
       "signatures": [
         "(options?: SessionCacheOptions | undefined): SessionCache"
       ],
-      "summary": "Creates best-effort localStorage helpers for optimistic session display.",
+      "summary": "Keeps optimistic display data in memory and shares only a sign-in marker across tabs.",
       "tags": [
         {
           "name": "param",
@@ -55192,7 +55192,7 @@
         },
         {
           "name": "remarks",
-          "text": "read() validates only the numeric exp field and does not reject expired data;\nhasValid() checks expiration. Server reads return null and writes/clears do nothing.\nBrowser storage/JSON failures are swallowed. Store display fields only, never tokens\nor secrets; verify the actual session with the backend before allowing protected work."
+          "text": "read() returns a copy of the current instance snapshot, which may be expired;\nhasValid() checks expiration. Server reads return null and writes/clears do nothing.\nOnly the user ID and email are kept in memory. Browser storage holds a change marker.\nStorage failures are ignored. Never pass tokens\nor secrets; verify the actual session with the backend before allowing protected work."
         },
         {
           "name": "example",
@@ -55224,7 +55224,7 @@
         },
         {
           "name": "remarks",
-          "text": "Browser storage events generally come from other documents, not the writing\nwindow. Events with key null (including storage.clear()) do not match. The callback\nshould reverify the session; its errors are not caught by this listener."
+          "text": "Browser storage events generally come from other documents, not the writing\nwindow. Clearing storage also triggers revalidation. The callback\nshould reverify the session; its errors are not caught by this listener."
         },
         {
           "name": "example",

@@ -37,13 +37,13 @@ export interface SessionCache {
   /**
    * Read the stored snapshot without enforcing expiration.
    *
-   * @returns Parsed entry (possibly expired), or null on server, missing data or parse/storage failure.
+   * @returns A copy of this instance’s entry, or null after another sign-in, reload, clear or storage failure.
    *
    * @remarks See createSessionCache for the write/read usage pattern.
    */
   read(): SessionCacheEntry | null;
   /**
-   * Store display state with a fresh expiration.
+   * Keep ID and email in memory with a fresh expiration and write a change marker.
    *
    * @param user - Display user or null for confirmed logout; exclude secrets.
    *
@@ -71,15 +71,16 @@ export interface SessionCache {
 }
 
 /**
- * Creates best-effort localStorage helpers for optimistic session display.
+ * Keeps optimistic display data in memory and shares only a sign-in marker across tabs.
  *
  * @param options - Optional storage key and lifetime; defaults to the shared key and seven days.
  *
  * @returns Helpers that read, write, clear and check expiration without authenticating a user.
  *
- * @remarks read() validates only the numeric exp field and does not reject expired data;
+ * @remarks read() returns a copy of the current instance snapshot, which may be expired;
  * hasValid() checks expiration. Server reads return null and writes/clears do nothing.
- * Browser storage/JSON failures are swallowed. Store display fields only, never tokens
+ * Only the user ID and email are kept in memory. Browser storage holds a change marker.
+ * Storage failures are ignored. Never pass tokens
  * or secrets; verify the actual session with the backend before allowing protected work.
  *
  * @example
@@ -97,30 +98,49 @@ export function createSessionCache(options: SessionCacheOptions = {}): SessionCa
   const key = options.key ?? DEFAULT_KEY;
   const ttl = options.ttl ?? DEFAULT_TTL;
 
+  let snapshot: SessionCacheEntry | null = null;
+  let marker: string | null = null;
+  const valid = (raw: string) => raw === 'signed-out' || /^signed-in:[a-f0-9-]{36}$/.test(raw);
+  if (typeof window !== 'undefined') {
+    try {
+      const storage = window.localStorage;
+      for (let i = storage.length - 1; i >= 0; i--) {
+        const name = storage.key(i);
+        if (name && (name === key || name === DEFAULT_KEY || name.startsWith(DEFAULT_KEY + ':')) &&
+            !valid(storage.getItem(name) ?? '')) storage.removeItem(name);
+      }
+    } catch { /* Storage can be disabled. */ }
+  }
   const read = (): SessionCacheEntry | null => {
     if (typeof window === 'undefined') return null;
     try {
       const raw = window.localStorage.getItem(key);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as SessionCacheEntry;
-      if (typeof parsed?.exp !== 'number') return null;
-      return parsed;
+      // Retire previous versions that serialized entire users.
+      if (raw !== null && !valid(raw)) {
+        window.localStorage.removeItem(key);
+      }
+      if (snapshot && raw !== marker) snapshot = null;
+      return snapshot && structuredClone(snapshot);
     } catch {
+      snapshot = null;
       return null;
     }
   };
 
   const write = (user: User | null): void => {
     if (typeof window === 'undefined') return;
+    snapshot = null;
     try {
-      const entry: SessionCacheEntry = { user, exp: Date.now() + ttl };
-      window.localStorage.setItem(key, JSON.stringify(entry));
+      marker = user ? 'signed-in:' + crypto.randomUUID() : 'signed-out';
+      window.localStorage.setItem(key, marker);
+      snapshot = { user: user && { id: user.id, email: user.email }, exp: Date.now() + ttl };
     } catch {
-      /* storage が無効 (private mode 等) でも致命的ではない */
+      // Storage is optional.
     }
   };
 
   const clear = (): void => {
+    snapshot = null;
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.removeItem(key);
@@ -151,7 +171,7 @@ export function createSessionCache(options: SessionCacheOptions = {}): SessionCa
  * @returns Cleanup that removes the listener; a no-op function on the server.
  *
  * @remarks Browser storage events generally come from other documents, not the writing
- * window. Events with key null (including storage.clear()) do not match. The callback
+ * window. Clearing storage also triggers revalidation. The callback
  * should reverify the session; its errors are not caught by this listener.
  *
  * @example
@@ -172,7 +192,7 @@ export function subscribeSessionCacheStorageEvent(
 ): () => void {
   if (typeof window === 'undefined') return () => {};
   const handler = (e: StorageEvent) => {
-    if (e.key === key) onChanged();
+    if (e.key === key || e.key === null) onChanged();
   };
   window.addEventListener('storage', handler);
   return () => window.removeEventListener('storage', handler);

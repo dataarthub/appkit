@@ -30,7 +30,7 @@ export interface AuthState {
  */
 export interface AuthContextValue extends AuthState {
     /**
-     * Whether a session query has fetched without placeholder data; false before verification even when optimistic caching is disabled.
+     * True after successful session verification, false while checking, on error or when showing placeholder data.
      */
   isSessionVerified?: boolean;
     /**

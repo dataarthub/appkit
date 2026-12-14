@@ -124,3 +124,19 @@ test('unit runner changes select package execution and tooling without unrelated
   assert.equal(plan.packages,true);assert(plan.tooling.includes('verification'));assert.deepEqual(plan.stories,[]);
  }
 }));
+
+test('known documentation and consumer helpers keep their owning checks without unrelated browsers',()=>fixture(root=>{
+ for(const file of ['scripts/consumer-docs.mjs','scripts/consumer-docs-worker.mjs','scripts/check-docs.mjs','scripts/check-readmes.test.mjs','docs.manifest.json','readme-policy.json','generated-policy.json']){
+  const plan=selectChecks({root,changes:[change(file)]});assert.equal(plan.docs,true,file);assert.equal(plan.full,false,file);assert.deepEqual(plan.stories,[],file);
+ }
+ for(const file of ['scripts/consumer-dependency.mjs','scripts/consumer-dependency.test.mjs','scripts/check-paired.mjs','scripts/paired-public.mjs']){
+  const plan=selectChecks({root,changes:[change(file)]});assert.equal(plan.release,true,file);assert.equal(plan.packages,true,file);assert.equal(plan.full,false,file);assert.deepEqual(plan.stories,[],file);
+ }
+ assert.equal(selectChecks({root,changes:[change('scripts/unclassified-helper.mjs')]}).full,true);
+}));
+test('root documentation-script edits select docs; build scripts and dependencies retain full fallback',()=>fixture(root=>{
+ const before=JSON.stringify({private:true,scripts:{build:'node build.mjs','check:docs':'node docs.mjs'},devDependencies:{typescript:'6'}});
+ const after=JSON.stringify({private:true,scripts:{build:'node build.mjs','check:docs':'node docs.mjs --strict'},devDependencies:{typescript:'6'}});
+ const plan=selectChecks({root,changes:[change('package.json',{before,after})]});assert.equal(plan.docs,true);assert.equal(plan.full,false);assert.deepEqual(plan.stories,[]);
+ for(const changed of [after.replace('node build.mjs','node other.mjs'),after.replace('"6"','"7"')])assert.equal(selectChecks({root,changes:[change('package.json',{before,after:changed})]}).full,true);
+}));

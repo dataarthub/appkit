@@ -257,7 +257,7 @@
             }
           },
           {
-            "name": "Authenticate original evidence and run full Node 26 compatibility",
+            "name": "Authenticate Node 26 source evidence or verify affected environment",
             "env": {
               "GITHUB_TOKEN": "${{ github.token }}"
             },
@@ -276,11 +276,15 @@
             "run": "bun run secrets:setup\nbunx --no-install playwright install --with-deps chromium\n"
           },
           {
-            "name": "Authenticate original evidence and run full Node 24 source checks",
+            "name": "Authenticate Node 24 source evidence or verify affected environment",
             "env": {
               "GITHUB_TOKEN": "${{ github.token }}"
             },
             "run": "node ../control/scripts/publish/source-proof.mjs fresh"
+          },
+          {
+            "name": "Materialize Node 24 candidate build for archive checks",
+            "run": "bun run build"
           },
           {
             "name": "Verify React with declared and candidate Core",
@@ -551,98 +555,8 @@
     },
     "run-name": "${{ inputs.recover_release != '' && format('Recover {0}', inputs.recover_release) || 'Publish npm packages' }}",
     "sourceEvidence": {
-      "mode": "fresh-two-root",
+      "mode": "authenticated-two-root",
       "script": "scripts/publish/source-proof.mjs"
-    }
-  },
-  "complete": {
-    "jobs": {
-      "resolve": {
-        "if": "github.repository == 'dataarthub/appkit' && github.event.workflow_run.event == 'release' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == 'dataarthub/appkit'",
-        "runs-on": "ubuntu-latest",
-        "timeout-minutes": 5,
-        "permissions": {
-          "contents": "read",
-          "actions": "read"
-        },
-        "outputs": {
-          "sha": "${{ steps.source.outputs.sha }}",
-          "tag": "${{ steps.source.outputs.tag }}",
-          "artifact": "${{ steps.source.outputs.artifact }}",
-          "run": "${{ steps.source.outputs.run }}"
-        },
-        "steps": [
-          {
-            "uses": "actions/checkout@v6",
-            "with": {
-              "ref": "main",
-              "persist-credentials": false
-            }
-          },
-          {
-            "uses": "actions/setup-node@v6",
-            "with": {
-              "node-version": 24,
-              "package-manager-cache": false,
-              "check-latest": true
-            }
-          },
-          {
-            "id": "source",
-            "env": {
-              "GITHUB_TOKEN": "${{ github.token }}"
-            },
-            "run": "node scripts/publish/resolve-resume.mjs"
-          }
-        ]
-      },
-      "observe": {
-        "needs": "resolve",
-        "runs-on": "ubuntu-latest",
-        "timeout-minutes": 35,
-        "permissions": {
-          "contents": "read",
-          "actions": "write"
-        },
-        "steps": [
-          {
-            "uses": "actions/checkout@v6",
-            "with": {
-              "ref": "main",
-              "persist-credentials": false
-            }
-          },
-          {
-            "uses": "actions/setup-node@v6",
-            "with": {
-              "node-version": 24,
-              "package-manager-cache": false,
-              "check-latest": true
-            }
-          },
-          {
-            "uses": "actions/download-artifact@v8",
-            "with": {
-              "artifact-ids": "${{ needs.resolve.outputs.artifact }}",
-              "run-id": "${{ needs.resolve.outputs.run }}",
-              "github-token": "${{ github.token }}",
-              "path": ".verification/publish",
-              "digest-mismatch": "error"
-            }
-          },
-          {
-            "name": "Observe npm approval for up to 30 minutes and request completion",
-            "env": {
-              "GITHUB_TOKEN": "${{ github.token }}",
-              "STAGING_RUN": "${{ needs.resolve.outputs.run }}",
-              "PUBLISH_SOURCE_SHA": "${{ needs.resolve.outputs.sha }}",
-              "PUBLISH_RELEASE_TAG": "${{ needs.resolve.outputs.tag }}",
-              "VERIFIED_ARTIFACT": "${{ needs.resolve.outputs.artifact }}"
-            },
-            "run": "node scripts/publish/await-approval.mjs"
-          }
-        ]
-      }
     }
   },
   "record": {

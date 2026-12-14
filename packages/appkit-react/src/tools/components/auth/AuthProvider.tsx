@@ -43,10 +43,10 @@ interface AuthProviderProps {
  * and remove application queries in the shared QueryClient and remount children;
  * same-user refreshes preserve them. Use separate QueryClients for independent auth domains.
  * SSR and hydration begin with user null and isLoading true. Subscriptions start after
- * mount and are disposed on cleanup. With optimisticSession, an unexpired localStorage
+ * mount and are disposed on cleanup. With optimisticSession, an unexpired in-memory
  * snapshot can appear while isSessionVerified remains false; gate sensitive UI on backend
- * verification. Storage contains the adapter's User display fields, so exclude secrets.
- * Cross-reload reuse requires an explicit non-secret adapter.cacheScope. Cache separation
+ * verification. Only a signed-in or signed-out marker is shared via localStorage.
+ * Reloads require fresh session verification. Cache separation
  * is not authorization; the backend must enforce access. Login/register/logout/OAuth
  * failures reject and are exposed as context errors. Other adapter actions forward
  * their failures to the caller; session reads use TanStack Query error handling.
@@ -112,14 +112,11 @@ function ScopedAuthProvider({
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionError, setActionError] = useState<Error | null>(null);
 
+  // A site-wide change signal contains no adapter scopes or provider identifiers.
+  const cacheTtl = typeof optimisticSession === 'object' ? optimisticSession.ttl : undefined;
   const sessionCache = useMemo(() => {
-    if (!optimisticSession) return null;
-    const opts: SessionCacheOptions = optimisticSession === true ? {} : optimisticSession;
-    return createSessionCache({
-      ...opts,
-      key: `dataarthub.auth.last-session:${providerId}:${getAdapterCacheScope(adapter)}`,
-    });
-  }, [optimisticSession, providerId, adapter]);
+    return createSessionCache({ ttl: cacheTtl });
+  }, [cacheTtl]);
 
   // Mark component as mounted (client-side only)
   // useSyncExternalStore ensures we have a consistent value during hydration
@@ -131,12 +128,12 @@ function ScopedAuthProvider({
 
   // 楽観表示用の placeholder を読み込む（mounted 以降、かつ有効期限内のみ）
   const placeholderData = React.useMemo(() => {
-    if (!sessionCache || !mounted) return undefined;
+    if (!optimisticSession || !mounted) return undefined;
     const hit = sessionCache.read();
     // eslint-disable-next-line react-hooks/purity
     if (!hit || hit.exp <= Date.now()) return undefined;
     return hit.user; // User | null（null は「最後に未ログイン」
-  }, [sessionCache, mounted]);
+  }, [sessionCache, mounted, optimisticSession]);
 
   // Session query using TanStack Query
   const {
@@ -145,32 +142,39 @@ function ScopedAuthProvider({
     error: queryError,
     isPlaceholderData,
     isFetched,
+    fetchStatus,
   } = useQuery({
     queryKey: session.queryKey,
     queryFn: ({ signal }) => session.read(signal),
     enabled: mounted,
     placeholderData,
-    staleTime: sessionCache ? 1000 * 60 * 5 : 0,
+    staleTime: optimisticSession ? 1000 * 60 * 5 : 0,
   });
 
   // 楽観表示中かどうか（placeholder データで描画中＝裏で再検証中）
-  const isSessionVerified = isFetched && !isPlaceholderData;
+  const isSessionVerified =
+    isFetched && !isPlaceholderData && !queryError && fetchStatus === 'idle';
   // ログアウト確定など、明示的に未ログインが分かっている状態か
   const isLoggedOutKnown = isSessionVerified && user === null;
 
-  const isLoading = !mounted || isQueryLoading || isActionLoading;
+  const isLoading = !mounted || isQueryLoading || isActionLoading ||
+    (user === null && fetchStatus !== 'idle');
   const error = actionError || (queryError as Error | null);
 
-  // 確定したセッション状態を localStorage に永続化（楽観キャッシュの更新）
+  const remoteChange = React.useRef(false);
+  // 表示情報はメモリ内に限定し、タブ間でログイン状態のみ共有する
   useEffect(() => {
-    if (!sessionCache || !isFetched || isPlaceholderData) return;
-    sessionCache.write(user);
-  }, [sessionCache, isFetched, isPlaceholderData, user]);
+    if (!optimisticSession || !isSessionVerified) return;
+    if (!remoteChange.current) sessionCache.write(user);
+  }, [optimisticSession, sessionCache, isSessionVerified, user]);
 
   // 他タブでのログイン/ログアウトを検知して再検証
   useEffect(() => {
-    if (!sessionCache || !mounted) return;
+    if (!mounted) return;
     return subscribeSessionCacheStorageEvent(sessionCache.key, () => {
+      // Drop the previous principal immediately. Never echo a remote refresh to other tabs.
+      remoteChange.current = true;
+      session.publish(null);
       void queryClient.invalidateQueries({ queryKey: session.queryKey, exact: true });
     });
   }, [sessionCache, mounted, queryClient, session]);
@@ -180,7 +184,10 @@ function ScopedAuthProvider({
     if (!mounted) return;
 
     session.activate();
-    const unsubscribe = adapter.onAuthStateChanged(session.publish);
+    const unsubscribe = adapter.onAuthStateChanged(user => {
+      remoteChange.current = false;
+      session.publish(user);
+    });
     return () => {
       unsubscribe();
       session.deactivate();
@@ -192,6 +199,7 @@ function ScopedAuthProvider({
       try {
         setIsActionLoading(true);
         setActionError(null);
+        remoteChange.current = false;
         const userResult = await session.run(() => adapter.login(email, password));
         return userResult;
       } catch (err) {
@@ -209,6 +217,7 @@ function ScopedAuthProvider({
       try {
         setIsActionLoading(true);
         setActionError(null);
+        remoteChange.current = false;
         const userResult = await session.run(() => adapter.register(email, password, data));
         return userResult;
       } catch (err) {
@@ -225,6 +234,7 @@ function ScopedAuthProvider({
     try {
       setIsActionLoading(true);
       setActionError(null);
+      remoteChange.current = false;
       await session.run(() => adapter.logout(), true);
     } catch (err) {
       setActionError(err as Error);
@@ -277,6 +287,7 @@ function ScopedAuthProvider({
       try {
         setIsActionLoading(true);
         setActionError(null);
+        remoteChange.current = false;
         const userResult = await session.run(() => adapter.loginWithProvider!(...args));
         return userResult;
       } catch (err) {
@@ -300,7 +311,7 @@ function ScopedAuthProvider({
         /** Whether verification confirmed a logged-out state. */
         isLoggedOutKnown,
         /** Whether optimistic display caching is enabled. */
-        optimisticSession: !!sessionCache,
+        optimisticSession: !!optimisticSession,
         login,
         register,
         logout,

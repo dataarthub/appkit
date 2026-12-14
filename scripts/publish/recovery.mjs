@@ -28,9 +28,17 @@ export async function authenticateRecovery(c,{api=github}={}){
 }
 export function validateFresh(fresh,ctx){
  for(const k of ['source','control','run','attempt'])assert.equal(fresh?.[k],ctx[k],`Fresh verification ${k} changed`);
- assert(fresh.status==='passed'&&Array.isArray(fresh.nodes)&&fresh.nodes.length===2,'Full fresh verification required');
- assert.deepEqual(fresh.nodes.map(n=>n.major).sort(),[24,26],'Both required runtimes must be freshly checked');
- for(const n of fresh.nodes)assert(n.status==='passed'&&n.identity?.node&&n.identity.image,'Fresh runtime verification failed');
+ assert(fresh.status==='passed'&&Array.isArray(fresh.nodes)&&fresh.nodes.length===2,'Both runtime verification proofs required');
+ assert.deepEqual(fresh.nodes.map(n=>n.major).sort(),[24,26],'Both required runtimes must be verified');
+ for(const n of fresh.nodes){
+  assert(n.status==='passed'&&n.identity?.node&&n.identity.image,'Runtime verification failed');
+  if(fresh.contractVersion===2){
+   assert(['reused-source','executed-image-drift','executed-recovery'].includes(n.verification),'Unknown source verification method');
+   assert(Number.isSafeInteger(n.formal?.run)&&n.formal.run>0&&Number.isSafeInteger(n.formal?.attempt)&&n.formal.attempt>0,'Authenticated source producer required');
+   assert.equal(Number(/^v(\d+)\./.exec(n.identity.node)?.[1]),n.major,'Runtime identity differs from proof lane');
+  }
+ }
+
 }
 export function validateRecoveryProducer(c,run,runs){
  assert(run?.event==='workflow_dispatch'&&run.head_branch==='main'&&run.path==='.github/workflows/publish.yml'&&run.display_title===`Recover ${c.id}`&&run.run_attempt===1&&run.repository?.full_name==='dataarthub/appkit'&&run.head_repository?.full_name==='dataarthub/appkit','Invalid recovery producer');
